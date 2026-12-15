@@ -507,6 +507,24 @@ describe('compressA11yReport', () => {
     assert.ok(!output.includes('no-wcag'));
   });
 
+  it('wcagOnly header notes hidden non-WCAG issues and has no empty parens', () => {
+    const audits = Object.fromEntries([
+      makeAudit('no-wcag', { score: 0, items: ['div'], wcagTags: [] }),
+    ]);
+    const output = compressA11yReport(makeLhr({ audits }), 10, true);
+    const firstLine = output.split('\n')[0];
+    assert.ok(firstLine.includes('0 issues; 1 non-WCAG issue hidden by the WCAG-only filter'), firstLine);
+    assert.ok(!firstLine.includes('()'), firstLine);
+  });
+
+  it('header has no hidden note without wcagOnly', () => {
+    const audits = Object.fromEntries([
+      makeAudit('no-wcag', { score: 0, items: ['div'], wcagTags: [] }),
+    ]);
+    const firstLine = compressA11yReport(makeLhr({ audits })).split('\n')[0];
+    assert.ok(!firstLine.includes('hidden'), firstLine);
+  });
+
   it('compact header includes score and impact counts', () => {
     const audits = Object.fromEntries([
       makeAudit('issue-1', { score: 0, impact: 'critical', items: ['a', 'b'] }),

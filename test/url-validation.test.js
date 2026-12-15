@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { _test, sanitizeError } from '../src/runner.js';
 
-const { validateUrl, isBlockedIp } = _test;
+const { validateUrl, isBlockedIp, pageLoadErrorMessage } = _test;
 
 describe('validateUrl', () => {
   it('allows http localhost', async () => {
@@ -160,6 +160,12 @@ describe('sanitizeError', () => {
     assert.equal(sanitizeError(new Error('ETIMEOUT on request')), 'Connection timed out');
   });
 
+  it('passes load-failure messages through unchanged', () => {
+    const msg = 'Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)';
+    assert.equal(sanitizeError(new Error(msg)), msg);
+    assert.equal(sanitizeError(new Error('Could not resolve hostname')), 'Could not resolve hostname');
+  });
+
   it('maps DNS errors', () => {
     assert.equal(sanitizeError(new Error('net::ERR_NAME_NOT_RESOLVED')), 'Could not resolve hostname');
   });
@@ -172,5 +178,33 @@ describe('sanitizeError', () => {
     const result = sanitizeError(new Error('ENOENT: /home/user/.config/chrome'));
     assert.ok(!result.includes('/home'));
     assert.ok(!result.includes('ENOENT'));
+  });
+});
+
+describe('DNS failure before the audit', () => {
+  it('reports an unresolvable hostname as such (still refused, not "Blocked URL")', async () => {
+    await assert.rejects(
+      () => validateUrl('https://nonexistent.invalid/'),
+      { message: 'Could not resolve hostname' }
+    );
+  });
+});
+
+describe('pageLoadErrorMessage', () => {
+  it('maps a Chrome interstitial (server down) to a load failure with the code', () => {
+    assert.equal(
+      pageLoadErrorMessage({ code: 'CHROME_INTERSTITIAL_ERROR', message: 'free text' }),
+      'Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)'
+    );
+  });
+
+  it('maps DNS_FAILURE to the hostname message', () => {
+    assert.equal(pageLoadErrorMessage({ code: 'DNS_FAILURE' }), 'Could not resolve hostname');
+  });
+
+  it('omits a missing or malformed code instead of echoing it', () => {
+    const plain = 'Could not load page — check that the server is running and the URL is correct';
+    assert.equal(pageLoadErrorMessage(undefined), plain);
+    assert.equal(pageLoadErrorMessage({ code: '/Users/secret <script>' }), plain);
   });
 });

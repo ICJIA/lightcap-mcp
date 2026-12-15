@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.3 — 2026-12-15
+
+### Changed
+
+- **Lighthouse `^13.6.0` → `^13.8.0`**, which brings **axe-core 4.14.0 → 4.14.1** (Lighthouse pins axe-core exactly, so this is the only way to update it). Tool list and options are unchanged.
+- **`status` / `get_status` show the axe-core version** Lighthouse bundles, e.g. `axe-core:   v4.14.1 (bundled by Lighthouse)`.
+- `npm audit fix`: `minimatch` updated past GHSA-3924-r96c-gp9w (low). `npm audit` now reports 0 vulnerabilities.
+
+### Fixed
+
+- **A page that could not be reached was reported as `Blocked URL`.** With nothing listening on the port (or a connection refused / TLS failure), Chrome lands on `chrome-error://chromewebdata/`, and the post-audit SSRF check rejected that scheme. It now returns `Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)`. Only the Lighthouse error code is echoed, never its free text.
+- **A hostname that does not resolve was reported as `Blocked URL`.** The pre-audit DNS check still refuses it (fail-closed), but now says `Could not resolve hostname`. `Blocked URL` is reserved for addresses the SSRF policy actually refuses.
+- **`a11y --wcag-only` printed `0 issues ()`** next to a sub-100 score when every failure was a non-WCAG best-practice rule. The empty parentheses are gone and the header says how many failures the filter hid: `96/100 — 0 issues; 1 non-WCAG issue hidden by the WCAG-only filter`.
+
 ## 0.3.2 — 2026-11-17
 
 ### Changed

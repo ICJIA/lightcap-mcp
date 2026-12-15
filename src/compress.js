@@ -356,8 +356,11 @@ export function compressA11yReport(lhr, maxIssues = CONFIG.MAX_ISSUES_A11Y_DEFAU
   // so a page with many failures never silently drops critical issues.
   let failed = getFailedAudits(lhr, 'accessibility');
 
+  let hiddenNonWcag = 0;
   if (wcagOnly) {
-    failed = failed.filter(audit => getWcagTags(audit).length > 0);
+    const wcag = failed.filter(audit => getWcagTags(audit).length > 0);
+    hiddenNonWcag = failed.length - wcag.length;
+    failed = wcag;
   }
 
   // Group by impact
@@ -381,7 +384,13 @@ export function compressA11yReport(lhr, maxIssues = CONFIG.MAX_ISSUES_A11Y_DEFAU
     .filter(i => impactCounts[i] > 0)
     .map(i => `${impactCounts[i]}${i[0]}`) // e.g., "2c 3s 4m"
     .join(' ');
-  lines.push(`A11y: ${url} [${formFactor}] ${score}/100 — ${totalIssues} issues (${impactSummary})`);
+  // The score covers every audit, so when --wcag-only hides failures, say so:
+  // otherwise "96/100 — 0 issues" reads as a contradiction.
+  const summaryStr = impactSummary ? ` (${impactSummary})` : '';
+  const hiddenStr = hiddenNonWcag > 0
+    ? `; ${hiddenNonWcag} non-WCAG ${hiddenNonWcag === 1 ? 'issue' : 'issues'} hidden by the WCAG-only filter`
+    : '';
+  lines.push(`A11y: ${url} [${formFactor}] ${score}/100 — ${totalIssues} issues${summaryStr}${hiddenStr}`);
   lines.push(...runtimeErrorLines(lhr));
 
   // Detail per impact group — skip empty groups

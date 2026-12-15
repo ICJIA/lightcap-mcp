@@ -55,8 +55,9 @@ async function isBlockedIp(hostname) {
     }
     return false;
   } catch {
-    // DNS resolution failed — fail closed (block the request)
-    return true;
+    // DNS resolution failed — fail closed (no audit runs), but say why:
+    // reporting it as "Blocked URL" sent users looking for a policy problem.
+    throw new Error('Could not resolve hostname');
   }
 }
 
@@ -148,6 +149,19 @@ function saveHtmlReport(directory, html) {
   return null;
 }
 
+// ─── Page load failures ────────────────────────────────────────────
+
+// Lighthouse reports a failed navigation as lhr.runtimeError rather than by
+// throwing. Map it to a short message; only the code (an uppercase
+// identifier) is ever echoed, never Lighthouse's free-text message.
+function pageLoadErrorMessage(runtimeError) {
+  const code = typeof runtimeError?.code === 'string' && /^[A-Z_]{1,64}$/.test(runtimeError.code)
+    ? runtimeError.code
+    : null;
+  if (code === 'DNS_FAILURE') return 'Could not resolve hostname';
+  return `Could not load page — check that the server is running and the URL is correct${code ? ` (${code})` : ''}`;
+}
+
 // ─── Sanitize error messages ───────────────────────────────────────
 
 const KNOWN_ERRORS = [
@@ -157,6 +171,8 @@ const KNOWN_ERRORS = [
   'Lighthouse audit timed out',
   'Audit queue full',
   'No valid categories specified',
+  'Could not load page',
+  'Could not resolve hostname',
 ];
 
 function sanitizeError(err) {
@@ -273,6 +289,13 @@ async function _runLighthouse(url, options = {}) {
     if (!finalUrl) {
       throw new Error('Blocked URL');
     }
+    // A page Chrome could not load at all (server down, connection refused,
+    // DNS failure, TLS error) ends on Chrome's own error page. Report it as a
+    // load failure instead of letting the scheme check call it "Blocked URL".
+    // Nothing from the error page is returned, so this cannot leak content.
+    if (finalUrl.startsWith('chrome-error://')) {
+      throw new Error(pageLoadErrorMessage(result.lhr.runtimeError));
+    }
     try {
       await validateUrl(finalUrl);
     } catch {
@@ -304,4 +327,4 @@ export function runLighthouse(url, options) {
 
 export { sanitizeError };
 
-export const _test = { validateUrl, validateOutputDir, isBlockedIp, isWithin, createQueue, saveHtmlReport };
+export const _test = { validateUrl, validateOutputDir, isBlockedIp, isWithin, createQueue, saveHtmlReport, pageLoadErrorMessage };

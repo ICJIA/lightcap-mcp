@@ -277,6 +277,8 @@ http://localhost:3000 [desktop] Perf:? A11y:? BP:? SEO:?
 ⚠ Audit error (ERRORED_DOCUMENT_REQUEST): Status code: 403 — results may be incomplete
 ```
 
+If Chrome cannot reach the page at all (nothing listening on the port, connection refused, TLS failure), there is nothing to score, so the tool returns an error instead: `Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)`. A hostname that does not resolve returns `Could not resolve hostname`. `Blocked URL` is reserved for addresses the SSRF policy refuses (private ranges, cloud metadata, non-http schemes, redirects to them).
+
 ### `run_a11y`
 
 Accessibility-only audit. Faster than a full audit (~5s vs ~20s) and provides more detail on accessibility issues — grouped by impact level with WCAG criteria references and CSS selectors pointing to affected elements.
@@ -343,14 +345,15 @@ Returns server and Lighthouse version info. This is the only way Claude can see 
 |-----------|------|---------|-------------|
 | *(none)* | — | — | No parameters |
 
-**Returns:** Server version, installed Lighthouse version, latest available version on npm, Node version, platform.
+**Returns:** Server version, installed Lighthouse version, latest available version on npm, the axe-core version Lighthouse bundles, Node version, platform.
 
 **Example output:**
 
 ```
 lightcap status
-  Server:     @icjia/lightcap v0.2.0
-  Lighthouse: v13.4.0 (latest)
+  Server:     @icjia/lightcap v0.3.3
+  Lighthouse: v13.8.0 (latest)
+  axe-core:   v4.14.1 (bundled by Lighthouse)
   Node:       v22.22.0
   Platform:   darwin arm64
 ```
@@ -768,7 +771,7 @@ You: "Fix all critical and serious issues"
 You: "Run it again — did the score improve?"
 ```
 
-The `wcagOnly` flag filters to WCAG-mapped issues only, skipping Lighthouse's best-practice recommendations that aren't compliance-relevant.
+The `wcagOnly` flag filters to WCAG-mapped issues only, skipping Lighthouse's best-practice recommendations that aren't compliance-relevant. The score still covers every audit, so the header says how many non-WCAG failures were hidden (e.g. `96/100 — 0 issues; 1 non-WCAG issue hidden by the WCAG-only filter`).
 
 ### Multi-site sweeps
 

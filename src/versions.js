@@ -17,6 +17,19 @@ export function installedLighthouseVersion() {
   }
 }
 
+// axe-core is not a direct dependency: Lighthouse pins and bundles its own
+// copy, so resolve it from Lighthouse's location (which also handles nested
+// installs where axe-core is not hoisted).
+export function installedAxeVersion() {
+  try {
+    const req = createRequire(import.meta.url);
+    const fromLh = createRequire(req.resolve('lighthouse/package.json'));
+    return JSON.parse(readFileSync(fromLh.resolve('axe-core/package.json'))).version;
+  } catch {
+    return 'unknown';
+  }
+}
+
 // Only accept semver-shaped strings — a malicious .npmrc could otherwise
 // inject arbitrary text into status output.
 export function parseNpmVersionOutput(err, stdout) {
@@ -33,7 +46,7 @@ export function latestNpmVersion(name) {
   });
 }
 
-export function statusText({ serverVersion, lhVersion, latestLh }) {
+export function statusText({ serverVersion, lhVersion, latestLh, axeVersion = installedAxeVersion() }) {
   const updateNote = (latestLh === 'unknown' || latestLh === lhVersion)
     ? '(latest)'
     : `(latest: v${latestLh} — update available)`;
@@ -42,6 +55,7 @@ export function statusText({ serverVersion, lhVersion, latestLh }) {
     'lightcap status',
     `  Server:     @icjia/lightcap v${serverVersion}`,
     `  Lighthouse: v${lhVersion} ${updateNote}`,
+    `  axe-core:   v${axeVersion} (bundled by Lighthouse)`,
     `  Node:       v${process.versions.node}`,
     `  Platform:   ${process.platform} ${process.arch}`,
   ].join('\n');
