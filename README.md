@@ -277,7 +277,7 @@ http://localhost:3000 [desktop] Perf:? A11y:? BP:? SEO:?
 ⚠ Audit error (ERRORED_DOCUMENT_REQUEST): Status code: 403 — results may be incomplete
 ```
 
-If Chrome cannot reach the page at all (nothing listening on the port, connection refused, TLS failure), there is nothing to score, so the tool returns an error instead: `Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)`. A hostname that does not resolve returns `Could not resolve hostname`. `Blocked URL` is reserved for addresses the SSRF policy refuses (private ranges, cloud metadata, non-http schemes, redirects to them).
+If Chrome cannot reach the page at all (nothing listening on the port, connection refused, TLS failure), there is nothing to score, so the tool returns an error instead: `Could not load page — check that the server is running and the URL is correct (or the page redirected to a blocked address)`. A page that redirects to an address the SSRF policy refuses gets the **same** message on purpose: Lighthouse cannot tell the two apart, and different messages would let a redirecting page probe which internal ports are open. A URL you pass that the policy refuses outright (private ranges, cloud metadata, non-http schemes) returns `Blocked URL`, and a hostname that does not resolve returns `Could not resolve hostname`.
 
 ### `run_a11y`
 
@@ -351,7 +351,7 @@ Returns server and Lighthouse version info. This is the only way Claude can see 
 
 ```
 lightcap status
-  Server:     @icjia/lightcap v0.3.3
+  Server:     @icjia/lightcap v0.3.4
   Lighthouse: v13.8.0 (latest)
   axe-core:   v4.14.1 (bundled by Lighthouse)
   Node:       v22.22.0

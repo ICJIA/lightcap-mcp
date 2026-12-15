@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 — 2026-12-15
+
+### Security
+
+- **Closed a reachability oracle added in 0.3.3.** In 0.3.3 a page Chrome could not load returned `Could not load page … (CHROME_INTERSTITIAL_ERROR)`, while a page whose final URL the SSRF policy refused returned `Blocked URL`. A page that redirects to an internal address could use that difference to learn whether the address answers: an open port gave one message, a closed port the other. Lighthouse records both cases identically (`requestedUrl` is the original URL, `mainDocumentUrl` is `chrome-error://`), so they cannot be separated. Both now return one message with no error code: `Could not load page — check that the server is running and the URL is correct (or the page redirected to a blocked address)`. Refusals of the URL you pass, before any navigation, still say `Blocked URL`. Upgrade from 0.3.3.
+
 ## 0.3.3 — 2026-12-15
 
 ### Changed

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { _test, sanitizeError } from '../src/runner.js';
 
-const { validateUrl, isBlockedIp, pageLoadErrorMessage } = _test;
+const { validateUrl, isBlockedIp, PAGE_LOAD_FAILED } = _test;
 
 describe('validateUrl', () => {
   it('allows http localhost', async () => {
@@ -161,8 +161,7 @@ describe('sanitizeError', () => {
   });
 
   it('passes load-failure messages through unchanged', () => {
-    const msg = 'Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)';
-    assert.equal(sanitizeError(new Error(msg)), msg);
+    assert.equal(sanitizeError(new Error(PAGE_LOAD_FAILED)), PAGE_LOAD_FAILED);
     assert.equal(sanitizeError(new Error('Could not resolve hostname')), 'Could not resolve hostname');
   });
 
@@ -190,21 +189,12 @@ describe('DNS failure before the audit', () => {
   });
 });
 
-describe('pageLoadErrorMessage', () => {
-  it('maps a Chrome interstitial (server down) to a load failure with the code', () => {
-    assert.equal(
-      pageLoadErrorMessage({ code: 'CHROME_INTERSTITIAL_ERROR', message: 'free text' }),
-      'Could not load page — check that the server is running and the URL is correct (CHROME_INTERSTITIAL_ERROR)'
-    );
-  });
-
-  it('maps DNS_FAILURE to the hostname message', () => {
-    assert.equal(pageLoadErrorMessage({ code: 'DNS_FAILURE' }), 'Could not resolve hostname');
-  });
-
-  it('omits a missing or malformed code instead of echoing it', () => {
-    const plain = 'Could not load page — check that the server is running and the URL is correct';
-    assert.equal(pageLoadErrorMessage(undefined), plain);
-    assert.equal(pageLoadErrorMessage({ code: '/Users/secret <script>' }), plain);
+describe('PAGE_LOAD_FAILED', () => {
+  // A load failure and a redirect to a blocked address must read the same,
+  // or a redirecting page could probe which internal ports are open.
+  it('covers the redirect case and echoes no Lighthouse error code', () => {
+    assert.ok(PAGE_LOAD_FAILED.startsWith('Could not load page'));
+    assert.ok(PAGE_LOAD_FAILED.includes('redirected to a blocked address'));
+    assert.ok(!/[A-Z]{2,}_[A-Z]/.test(PAGE_LOAD_FAILED));
   });
 });
