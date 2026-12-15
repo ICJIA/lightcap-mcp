@@ -115,8 +115,8 @@ program
   .command('status')
   .description('Show lightcap version, Lighthouse version, and update availability')
   .action(async () => {
-    const latestLh = await latestNpmVersion('lighthouse');
-    console.log(statusText({ serverVersion: pkg.version, lhVersion, latestLh }));
+    const [latestLh, latestSelf] = await Promise.all([latestNpmVersion('lighthouse'), latestNpmVersion(pkg.name)]);
+    console.log(statusText({ serverVersion: pkg.version, lhVersion, latestLh, latestSelf }));
   });
 
 // Handle global flags first (position-independent), then dispatch: a bare

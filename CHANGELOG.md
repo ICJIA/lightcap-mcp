@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.5 — 2026-12-15
+
+### Added
+
+- **`status` / `get_status` say when lightcap itself is out of date**: `Server: @icjia/lightcap v0.3.4 (latest: v0.3.5 — update available; …)`, with how to update. A dev checkout ahead of npm shows `(latest)`, as does an unreachable registry.
+- **`install-cli.sh --latest`**: makes `~/.local/bin/lightcap` (and the shell alias) a small wrapper that runs `npx -y @icjia/lightcap@latest`, so the CLI always runs the newest release on npm (about a second of overhead per run). Plain `./install-cli.sh` switches back to the clone; `--uninstall` removes the wrapper.
+
+### Changed
+
+- **Docs register the MCP server as `npx -y @icjia/lightcap@latest`.** With `@latest`, npx checks the registry each time the server starts; without it, older npm versions keep reusing a cached copy. README explains how to re-register an existing setup.
+
 ## 0.3.4 — 2026-12-15
 
 ### Security

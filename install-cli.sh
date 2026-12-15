@@ -5,8 +5,10 @@ set -euo pipefail
 # your shell without the MCP server being registered anywhere.
 #
 # Usage:
-#   ./install-cli.sh              — install (safe to re-run; updates paths in place)
-#   ./install-cli.sh --uninstall  — remove the alias and the symlink
+#   ./install-cli.sh              — install from this clone (safe to re-run; updates paths in place)
+#   ./install-cli.sh --latest     — install a wrapper that always runs the newest
+#                                   version published to npm (npx @icjia/lightcap@latest)
+#   ./install-cli.sh --uninstall  — remove the alias and the symlink/wrapper
 #
 # What it does:
 #   1. Checks Node >= 22.19 (Lighthouse 13) and runs npm install
@@ -17,7 +19,10 @@ set -euo pipefail
 #      block rather than appending a duplicate
 #   4. Symlinks ~/.local/bin/lightcap -> src/cli.js, so `lightcap` also works
 #      in non-interactive shells that don't read aliases (e.g. Claude Code's
-#      Bash tool, scripts, cron)
+#      Bash tool, scripts, cron). With --latest, ~/.local/bin/lightcap is
+#      instead a small wrapper script that runs `npx -y @icjia/lightcap@latest`:
+#      every run checks npm and uses the newest release (about a second of
+#      overhead; needs the registry to be reachable). The alias points at it.
 #   5. Runs a smoke-test audit against a tiny local page
 
 RED='\033[0;31m'
@@ -36,6 +41,8 @@ BIN_DIR="$HOME/.local/bin"
 LINK="$BIN_DIR/lightcap"
 MARK_START="# >>> lightcap cli >>>"
 MARK_END="# <<< lightcap cli <<<"
+WRAPPER_MARK="# lightcap-latest wrapper (install-cli.sh --latest)"
+MODE="clone"
 
 # Shell rc files to manage: ~/.zshrc always (created if missing), plus
 # ~/.bashrc when it exists or bash is the login shell (typical on Linux).
@@ -76,13 +83,25 @@ add_block() {
   {
     echo "$MARK_START"
     echo "# Managed by $REPO_DIR/install-cli.sh — remove with: install-cli.sh --uninstall"
-    echo "alias lightcap='node \"$CLI\"'"
+    if [[ "$MODE" == "latest" ]]; then
+      echo "alias lightcap='\"$LINK\"'"
+    else
+      echo "alias lightcap='node \"$CLI\"'"
+    fi
     echo "$MARK_END"
   } >> "$rc"
 }
 
-# Remove the symlink only if it is ours (points at a lightcap cli.js).
+is_our_wrapper() {
+  [[ -f "$LINK" && ! -L "$LINK" ]] && grep -qxF "$WRAPPER_MARK" "$LINK"
+}
+
+# Remove the symlink or wrapper only if it is ours.
 remove_link() {
+  if is_our_wrapper; then
+    rm -f "$LINK"
+    return 0
+  fi
   if [[ -L "$LINK" ]]; then
     local target
     target="$(readlink "$LINK")"
@@ -106,8 +125,10 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   exit 0
 fi
 
-if [[ -n "${1:-}" ]]; then
-  error "Unknown argument: $1 (use --uninstall or no argument)"
+if [[ "${1:-}" == "--latest" ]]; then
+  MODE="latest"
+elif [[ -n "${1:-}" ]]; then
+  error "Unknown argument: $1 (use --latest, --uninstall or no argument)"
   exit 1
 fi
 
@@ -173,14 +194,31 @@ done
 # ─── ~/.local/bin symlink ───────────────────────────────────────────
 
 mkdir -p "$BIN_DIR"
-if [[ -e "$LINK" && ! -L "$LINK" ]]; then
-  warn "$LINK exists and is not a symlink — skipping (alias still works in interactive shells)."
+if [[ -e "$LINK" && ! -L "$LINK" ]] && ! is_our_wrapper; then
+  warn "$LINK exists and is not ours — skipping (alias still works in interactive shells)."
 elif [[ -L "$LINK" && "$(readlink "$LINK")" != */src/cli.js ]]; then
   warn "$LINK points at $(readlink "$LINK") — not ours, skipping."
+elif [[ "$MODE" == "latest" ]]; then
+  rm -f "$LINK"
+  {
+    echo '#!/bin/sh'
+    echo "$WRAPPER_MARK"
+    echo '# Runs the newest @icjia/lightcap on npm. @latest makes npx check the registry'
+    echo '# on every run instead of reusing a cached copy. Switch back to the clone with'
+    echo "# $REPO_DIR/install-cli.sh"
+    echo 'exec npx -y @icjia/lightcap@latest "$@"'
+  } > "$LINK"
+  chmod 755 "$LINK"
+  info "Installed $LINK -> npx -y @icjia/lightcap@latest"
 else
+  rm -f "$LINK"
   ln -sfn "$CLI" "$LINK"
   info "Symlinked $LINK -> $CLI"
 fi
+
+# What the rest of the script runs: the installed command in --latest mode, so
+# the status line and smoke test exercise the published version.
+if [[ "$MODE" == "latest" ]]; then RUN=("$LINK"); else RUN=(node "$CLI"); fi
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
@@ -191,7 +229,7 @@ esac
 # ─── Verify ─────────────────────────────────────────────────────────
 
 echo ""
-node "$CLI" status
+"${RUN[@]}" status
 echo ""
 
 info "Smoke test: auditing a tiny local page (takes a few seconds)..."
@@ -211,7 +249,7 @@ SMOKE_PORT="$(cat "$SMOKE_PORT_FILE")"
 rm -f "$SMOKE_PORT_FILE"
 
 SMOKE_OK=false
-if [[ -n "$SMOKE_PORT" ]] && SMOKE_OUT="$(node "$CLI" --quiet a11y "http://127.0.0.1:$SMOKE_PORT/" --no-diff 2>&1)" \
+if [[ -n "$SMOKE_PORT" ]] && SMOKE_OUT="$("${RUN[@]}" --quiet a11y "http://127.0.0.1:$SMOKE_PORT/" --no-diff 2>&1)" \
     && [[ "$SMOKE_OUT" == A11y:* ]]; then
   SMOKE_OK=true
 fi

@@ -101,7 +101,7 @@ npx downloads and runs the package automatically. Nothing to install globally.
 
 ```bash
 # Test that it works
-npx -y @icjia/lightcap --help
+npx -y @icjia/lightcap@latest --help
 ```
 
 ### Option 2: Global install
@@ -126,10 +126,17 @@ Claude Code manages MCP server lifecycle automatically — you register the serv
 
 ```bash
 # Register for all projects (user-level)
-claude mcp add lightcap -s user -- npx -y @icjia/lightcap
+claude mcp add lightcap -s user -- npx -y @icjia/lightcap@latest
 
 # Or register for current project only
-claude mcp add lightcap -s project -- npx -y @icjia/lightcap
+claude mcp add lightcap -s project -- npx -y @icjia/lightcap@latest
+```
+
+**Keep the `@latest`.** With it, npx asks the registry for the newest release every time the server starts, so a new lightcap reaches you on the next Claude Code restart. Without it, older npm versions reuse whatever copy is already in the npx cache and you can stay on an old release indefinitely. `get_status` says `update available` if the running server is behind npm. If you registered it without `@latest`, re-register:
+
+```bash
+claude mcp remove lightcap -s user
+claude mcp add lightcap -s user -- npx -y @icjia/lightcap@latest
 ```
 
 ### Using a local clone
@@ -213,8 +220,10 @@ After adding the configuration, restart Cursor. LightCap's tools will be availab
 LightCap works with any MCP client that supports stdio transport. The server communicates over stdin/stdout using JSON-RPC (the MCP protocol). Configure your client to spawn:
 
 ```bash
-npx -y @icjia/lightcap
+npx -y @icjia/lightcap@latest
 ```
+
+`@latest` makes each start pick up the newest release (see above).
 
 No HTTP ports, no environment variables, no API keys required.
 
@@ -345,13 +354,13 @@ Returns server and Lighthouse version info. This is the only way Claude can see 
 |-----------|------|---------|-------------|
 | *(none)* | — | — | No parameters |
 
-**Returns:** Server version, installed Lighthouse version, latest available version on npm, the axe-core version Lighthouse bundles, Node version, platform.
+**Returns:** Server version (and whether a newer lightcap is on npm), installed Lighthouse version, latest available version on npm, the axe-core version Lighthouse bundles, Node version, platform.
 
 **Example output:**
 
 ```
 lightcap status
-  Server:     @icjia/lightcap v0.3.4
+  Server:     @icjia/lightcap v0.3.5 (latest)
   Lighthouse: v13.8.0 (latest)
   axe-core:   v4.14.1 (bundled by Lighthouse)
   Node:       v22.22.0
@@ -378,6 +387,16 @@ source ~/.zshrc     # or ~/.bashrc, or open a new terminal
 5. Runs a test audit against a tiny page it serves on localhost, to prove Chrome launches and Lighthouse runs.
 
 To remove the alias and symlink: `./install-cli.sh --uninstall`.
+
+#### Always run the newest release: `--latest`
+
+A clone install runs whatever is checked out, so it only changes when you `git pull` and re-run the script. To have the CLI follow npm instead:
+
+```bash
+./install-cli.sh --latest
+```
+
+This makes `~/.local/bin/lightcap` (and the alias) a small wrapper that runs `npx -y @icjia/lightcap@latest "$@"`. Every run checks npm and uses the newest release, at the cost of about a second per run and needing the registry to be reachable. Re-run `./install-cli.sh` without the flag to go back to the clone, for example while you are developing lightcap itself. `lightcap status` says `update available` when the copy you are running is behind npm.
 
 Prefer npm? `npm install -g @icjia/lightcap` installs the same `lightcap` command (no alias needed).
 

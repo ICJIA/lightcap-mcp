@@ -451,7 +451,7 @@ No build step. Plain JS with ES modules. Same pattern as viewcap.
 
 ```bash
 # User-level
-claude mcp add lightcap -s user -- npx -y @icjia/lightcap
+claude mcp add lightcap -s user -- npx -y @icjia/lightcap@latest
 
 # Local development
 claude mcp add lightcap -s user -- node /absolute/path/to/lightcap/src/server.js

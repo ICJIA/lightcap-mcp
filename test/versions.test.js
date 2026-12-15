@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { pkg, installedLighthouseVersion, installedAxeVersion, parseNpmVersionOutput, statusText } from '../src/versions.js';
+import { pkg, installedLighthouseVersion, installedAxeVersion, isNewer, parseNpmVersionOutput, statusText } from '../src/versions.js';
 
 describe('pkg', () => {
   it('exposes the package version', () => {
@@ -37,7 +37,30 @@ describe('parseNpmVersionOutput', () => {
   });
 });
 
+describe('isNewer', () => {
+  it('compares x.y.z numerically', () => {
+    assert.equal(isNewer('0.3.10', '0.3.9'), true);
+    assert.equal(isNewer('0.4.0', '0.3.9'), true);
+    assert.equal(isNewer('0.3.4', '0.3.4'), false);
+    assert.equal(isNewer('0.3.3', '0.3.4'), false); // dev checkout ahead of npm
+    assert.equal(isNewer('unknown', '0.3.4'), false);
+  });
+});
+
 describe('statusText', () => {
+  it('flags a newer published lightcap with how to update', () => {
+    const text = statusText({ serverVersion: '0.3.3', lhVersion: '13.8.0', latestLh: '13.8.0', latestSelf: '0.3.4' });
+    assert.ok(text.includes('@icjia/lightcap v0.3.3 (latest: v0.3.4 — update available;'), text);
+    assert.ok(text.includes('@icjia/lightcap@latest'), text);
+  });
+
+  it('shows lightcap (latest) when current, ahead, or registry unreachable', () => {
+    for (const latestSelf of ['0.3.4', '0.3.3', 'unknown']) {
+      const text = statusText({ serverVersion: '0.3.4', lhVersion: '13.8.0', latestLh: '13.8.0', latestSelf });
+      assert.ok(text.includes('@icjia/lightcap v0.3.4 (latest)'), text);
+    }
+  });
+
   it('formats the status block with an update note', () => {
     const text = statusText({ serverVersion: '0.2.0', lhVersion: '13.4.0', latestLh: '13.5.0' });
     assert.ok(text.includes('@icjia/lightcap v0.2.0'));

@@ -19,6 +19,7 @@ const lhVersion = installedLighthouseVersion();
 // Kick off npm registry check at startup (non-blocking); the promise
 // caches the result for the session.
 const latestLhPromise = latestNpmVersion('lighthouse');
+const latestSelfPromise = latestNpmVersion(pkg.name);
 
 log('info', `Server v${serverVersion} | Lighthouse v${lhVersion}`);
 
@@ -126,8 +127,8 @@ server.registerTool(
   },
   async () => {
     try {
-      const latestLh = await latestLhPromise;
-      const text = statusText({ serverVersion, lhVersion, latestLh });
+      const [latestLh, latestSelf] = await Promise.all([latestLhPromise, latestSelfPromise]);
+      const text = statusText({ serverVersion, lhVersion, latestLh, latestSelf });
 
       return { content: [{ type: 'text', text }] };
     } catch (err) {

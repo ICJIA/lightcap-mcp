@@ -46,15 +46,32 @@ export function latestNpmVersion(name) {
   });
 }
 
-export function statusText({ serverVersion, lhVersion, latestLh, axeVersion = installedAxeVersion() }) {
-  const updateNote = (latestLh === 'unknown' || latestLh === lhVersion)
-    ? '(latest)'
-    : `(latest: v${latestLh} — update available)`;
+// Numeric x.y.z comparison (prerelease suffixes ignored): true only when
+// `latest` is strictly newer, so a dev checkout ahead of npm never shows
+// "update available".
+export function isNewer(latest, current) {
+  const parse = v => String(v).split('-')[0].split('.').map(Number);
+  const a = parse(latest), b = parse(current);
+  if (a.length < 3 || b.length < 3 || [...a, ...b].some(Number.isNaN)) return false;
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i];
+  }
+  return false;
+}
 
+function updateNote(latest, current, hint = '') {
+  return (latest !== 'unknown' && isNewer(latest, current))
+    ? `(latest: v${latest} — update available${hint})`
+    : '(latest)';
+}
+
+export const SELF_UPDATE_HINT = '; restart the MCP server registered as npx -y @icjia/lightcap@latest, or run install-cli.sh --latest for the CLI';
+
+export function statusText({ serverVersion, lhVersion, latestLh, latestSelf = 'unknown', axeVersion = installedAxeVersion() }) {
   return [
     'lightcap status',
-    `  Server:     @icjia/lightcap v${serverVersion}`,
-    `  Lighthouse: v${lhVersion} ${updateNote}`,
+    `  Server:     @icjia/lightcap v${serverVersion} ${updateNote(latestSelf, serverVersion, SELF_UPDATE_HINT)}`,
+    `  Lighthouse: v${lhVersion} ${updateNote(latestLh, lhVersion)}`,
     `  axe-core:   v${axeVersion} (bundled by Lighthouse)`,
     `  Node:       v${process.versions.node}`,
     `  Platform:   ${process.platform} ${process.arch}`,
