@@ -49,9 +49,9 @@ describe('isNewer', () => {
 
 describe('statusText', () => {
   it('flags a newer published lightcap with how to update', () => {
-    const text = statusText({ serverVersion: '0.3.3', lhVersion: '13.8.0', latestLh: '13.8.0', latestSelf: '0.3.4' });
-    assert.ok(text.includes('@icjia/lightcap v0.3.3 (latest: v0.3.4 — update available;'), text);
-    assert.ok(text.includes('@icjia/lightcap@latest'), text);
+    const text = statusText({ serverVersion: '0.3.3', lhVersion: '13.8.0', latestLh: '13.8.0', latestSelf: '0.3.4',
+      selfUpdateCommand: 'npm install -g @icjia/lightcap@latest' });
+    assert.ok(text.includes('@icjia/lightcap v0.3.3 (latest: v0.3.4 — update available; update: npm install -g @icjia/lightcap@latest)'), text);
   });
 
   it('shows lightcap (latest) when current, ahead, or registry unreachable', () => {

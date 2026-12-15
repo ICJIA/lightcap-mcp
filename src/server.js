@@ -7,6 +7,7 @@ import { compressFullReport, compressA11yReport } from './compress.js';
 import { CONFIG, setVerbosity, log } from './config.js';
 import { pkg, installedLighthouseVersion, latestNpmVersion, statusText } from './versions.js';
 import { summarizeRun, diffLine, RunHistory } from './diff.js';
+import { updateNotice, updateCommand, installMethod, withNotice } from './update-check.js';
 
 if (process.argv.includes('--verbose')) setVerbosity('verbose');
 if (process.argv.includes('--quiet')) setVerbosity('quiet');
@@ -22,6 +23,11 @@ const latestLhPromise = latestNpmVersion('lighthouse');
 const latestSelfPromise = latestNpmVersion(pkg.name);
 
 log('info', `Server v${serverVersion} | Lighthouse v${lhVersion}`);
+
+// Startup: say so on stderr if this server is behind npm. Claude never reads
+// stderr, so the same notice is also appended to audit results (at most one
+// registry check a day, cached; see update-check.js).
+updateNotice().then(n => { if (n) log('error', n); });
 
 // ─── MCP Server ────────────────────────────────────────────────────
 
@@ -59,6 +65,7 @@ server.registerTool(
   },
   async (params) => {
     try {
+      const notice = updateNotice(); // runs alongside the audit
       const { lhr, htmlPath } = await runLighthouse(params.url, {
         categories: params.categories,
         viewport: params.viewport,
@@ -72,7 +79,7 @@ server.registerTool(
         text += `\n\nFull HTML report saved: ${htmlPath}`;
       }
 
-      return { content: [{ type: 'text', text }] };
+      return { content: [{ type: 'text', text: withNotice(text, await notice) }] };
     } catch (err) {
       log('error', err.message);
       return { content: [{ type: 'text', text: `Error: ${sanitizeError(err)}` }] };
@@ -96,6 +103,7 @@ server.registerTool(
   },
   async (params) => {
     try {
+      const notice = updateNotice(); // runs alongside the audit
       const { lhr, htmlPath } = await runLighthouse(params.url, {
         categories: ['accessibility'],
         viewport: params.viewport,
@@ -109,7 +117,7 @@ server.registerTool(
         text += `\n\nFull HTML report saved: ${htmlPath}`;
       }
 
-      return { content: [{ type: 'text', text }] };
+      return { content: [{ type: 'text', text: withNotice(text, await notice) }] };
     } catch (err) {
       log('error', err.message);
       return { content: [{ type: 'text', text: `Error: ${sanitizeError(err)}` }] };
@@ -128,7 +136,7 @@ server.registerTool(
   async () => {
     try {
       const [latestLh, latestSelf] = await Promise.all([latestLhPromise, latestSelfPromise]);
-      const text = statusText({ serverVersion, lhVersion, latestLh, latestSelf });
+      const text = statusText({ serverVersion, lhVersion, latestLh, latestSelf, selfUpdateCommand: updateCommand(installMethod()) });
 
       return { content: [{ type: 'text', text }] };
     } catch (err) {

@@ -5,6 +5,7 @@ import { runLighthouse, sanitizeError } from './runner.js';
 import { compressFullReport, compressA11yReport } from './compress.js';
 import { CONFIG, setVerbosity } from './config.js';
 import { pkg, installedLighthouseVersion, latestNpmVersion, statusText } from './versions.js';
+import { updateNotice, updateCommand, installMethod, withNotice } from './update-check.js';
 import { extractVerbosity, isServerInvocation } from './cli-args.js';
 import { recordRun } from './cli-history.js';
 
@@ -61,6 +62,8 @@ program
       const categories = opts.categories.split(',').map(s => s.trim()).filter(Boolean);
       const maxIssues = clampInt(opts.maxIssues, 1, CONFIG.MAX_ISSUES_CAP, CONFIG.MAX_ISSUES_DEFAULT);
 
+      // Runs alongside the audit (a registry call at most once a day).
+      const notice = updateNotice();
       const { lhr, htmlPath } = await runLighthouse(url, {
         categories,
         viewport: opts.viewport,
@@ -69,7 +72,7 @@ program
 
       let text = compressFullReport(lhr, maxIssues);
       text = withDelta('audit', { url, viewport: opts.viewport, categories }, lhr, text, opts.diff);
-      console.log(text);
+      console.log(withNotice(text, await notice));
 
       if (htmlPath) {
         console.log(`\nFull HTML report saved: ${htmlPath}`);
@@ -92,6 +95,7 @@ program
     try {
       const maxIssues = clampInt(opts.maxIssues, 1, CONFIG.MAX_ISSUES_CAP, CONFIG.MAX_ISSUES_A11Y_DEFAULT);
 
+      const notice = updateNotice();
       const { lhr, htmlPath } = await runLighthouse(url, {
         categories: ['accessibility'],
         viewport: opts.viewport,
@@ -100,7 +104,7 @@ program
 
       let text = compressA11yReport(lhr, maxIssues, opts.wcagOnly);
       text = withDelta('a11y', { url, viewport: opts.viewport, categories: ['accessibility'] }, lhr, text, opts.diff);
-      console.log(text);
+      console.log(withNotice(text, await notice));
 
       if (htmlPath) {
         console.log(`\nFull HTML report saved: ${htmlPath}`);
@@ -116,7 +120,7 @@ program
   .description('Show lightcap version, Lighthouse version, and update availability')
   .action(async () => {
     const [latestLh, latestSelf] = await Promise.all([latestNpmVersion('lighthouse'), latestNpmVersion(pkg.name)]);
-    console.log(statusText({ serverVersion: pkg.version, lhVersion, latestLh, latestSelf }));
+    console.log(statusText({ serverVersion: pkg.version, lhVersion, latestLh, latestSelf, selfUpdateCommand: updateCommand(installMethod()) }));
   });
 
 // Handle global flags first (position-independent), then dispatch: a bare

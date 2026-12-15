@@ -65,12 +65,12 @@ function updateNote(latest, current, hint = '') {
     : '(latest)';
 }
 
-export const SELF_UPDATE_HINT = '; restart the MCP server registered as npx -y @icjia/lightcap@latest, or run install-cli.sh --latest for the CLI';
-
-export function statusText({ serverVersion, lhVersion, latestLh, latestSelf = 'unknown', axeVersion = installedAxeVersion() }) {
+// selfUpdateCommand comes from update-check.js (how this copy was installed);
+// passed in rather than imported to keep this module free of that dependency.
+export function statusText({ serverVersion, lhVersion, latestLh, latestSelf = 'unknown', selfUpdateCommand = '', axeVersion = installedAxeVersion() }) {
   return [
     'lightcap status',
-    `  Server:     @icjia/lightcap v${serverVersion} ${updateNote(latestSelf, serverVersion, SELF_UPDATE_HINT)}`,
+    `  Server:     @icjia/lightcap v${serverVersion} ${updateNote(latestSelf, serverVersion, selfUpdateCommand ? `; update: ${selfUpdateCommand}` : '')}`,
     `  Lighthouse: v${lhVersion} ${updateNote(latestLh, lhVersion)}`,
     `  axe-core:   v${axeVersion} (bundled by Lighthouse)`,
     `  Node:       v${process.versions.node}`,

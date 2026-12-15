@@ -78,12 +78,14 @@ Everything the MCP server does, the CLI does too, as of v0.3.0.
 | WCAG-tagged issues only | `wcagOnly` | `--wcag-only` |
 | `Δ vs last run` on re-audits | automatic, per MCP session | automatic, saved between runs (`--no-diff` to skip) |
 | Versions + update check | `get_status` | `lightcap status` (or `lightcap --version`) |
+| "Newer lightcap available" line on audits | yes | yes |
 | Logging | `--verbose` / `--quiet` server args | `--verbose` / `--quiet` (any position) |
 
 **Known differences** (none affect audit results):
 
 - **Re-audit history:** the MCP server keeps it in memory, so it resets when the session ends. The CLI saves it to `~/.cache/lightcap/cli-history.json` (or `$XDG_CACHE_HOME/lightcap/…`, or wherever `LIGHTCAP_HISTORY` points). The file holds only scores and failed-audit IDs per URL/viewport/category set, for the last 20 targets, and is readable only by you. Either way, re-auditing the same target prints the same `Δ vs last run` line.
 - The MCP server checks npm for a newer Lighthouse once at startup; `lightcap status` checks when you run it.
+- The daily update check shares one cache file (`~/.cache/lightcap/update-check.json`) between the two, so it costs at most one registry call a day either way.
 - The CLI writes progress logs (`[lightcap] ...`) to stderr. Add `--quiet` to keep Claude's Bash output down to the report itself.
 - SSRF protection, URL validation, the output-directory boundary, the audit queue, timeouts and error sanitization are shared code, so the two modes enforce exactly the same limits.
 
@@ -131,6 +133,22 @@ claude mcp add lightcap -s user -- npx -y @icjia/lightcap@latest
 # Or register for current project only
 claude mcp add lightcap -s project -- npx -y @icjia/lightcap@latest
 ```
+
+### Staying up to date
+
+If the copy of lightcap you're running is behind npm, every `run_audit` / `run_a11y` result (and every `lightcap audit` / `a11y` run) ends with one line saying so, with the update command for how you installed it:
+
+```
+⚠ lightcap v0.3.7 is available (running v0.3.6). Update: npm install -g @icjia/lightcap@latest. Set LIGHTCAP_NO_UPDATE_CHECK=1 to hide this.
+```
+
+- The command matches the install: `git pull && npm install` in a clone, `npm install -g @icjia/lightcap@latest` for an npm install, and "restart it, launched with `@latest`" under npx.
+- npm is asked at most **once a day**. The answer is cached in `~/.cache/lightcap/update-check.json` (or `$XDG_CACHE_HOME/lightcap/…`), and the check runs alongside the audit, so it never slows one down.
+- Offline or registry errors are silent and retried an hour later.
+- `LIGHTCAP_NO_UPDATE_CHECK=1` turns the check off; it is also off when `CI` is set.
+- `get_status` / `lightcap status` always ask npm directly and show the same update command.
+
+Right after a release, npm can keep serving the previous version as `latest` for a few minutes; the new one shows up on the next start after that.
 
 **Keep the `@latest`.** With it, npx asks the registry for the newest release every time the server starts, so a new lightcap reaches you on the next Claude Code restart. Without it, older npm versions reuse whatever copy is already in the npx cache and you can stay on an old release indefinitely. `get_status` says `update available` if the running server is behind npm. If you registered it without `@latest`, re-register:
 
@@ -360,7 +378,7 @@ Returns server and Lighthouse version info. This is the only way Claude can see 
 
 ```
 lightcap status
-  Server:     @icjia/lightcap v0.3.5 (latest)
+  Server:     @icjia/lightcap v0.3.6 (latest)
   Lighthouse: v13.8.0 (latest)
   axe-core:   v4.14.1 (bundled by Lighthouse)
   Node:       v22.22.0
@@ -682,6 +700,7 @@ src/
 | `versions.js` | `createRequire`-based Lighthouse version detection (works under npx flat installs), sanitized npm registry check, shared status block |
 | `cli.js` | `audit`, `a11y`, `status` subcommands; starts MCP server mode on a bare invocation with piped stdin, prints help at a TTY |
 | `cli-history.js` | Saves `summarizeRun()` results between CLI runs (owner-only JSON, LRU 20) so the CLI prints the same `Δ vs last run` line as the MCP tools |
+| `update-check.js` | Daily cached npm check for a newer lightcap, install-method detection (clone / npx / npm) and the one-line update notice |
 | `install-cli.sh` | macOS/Linux installer: Node/Chrome checks, deps, `~/.zshrc`/`~/.bashrc` alias, `~/.local/bin` symlink, smoke test |
 | `config.js` | `CONFIG` object with all limits/thresholds/CIDR ranges, `log(level, msg)` helper, `setVerbosity()` |
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.6 — 2026-12-15
+
+### Added
+
+- **Daily "newer version available" line.** When the running lightcap is behind npm, `run_audit` / `run_a11y` results and `lightcap audit` / `a11y` output end with one line, e.g. `⚠ lightcap v0.3.7 is available (running v0.3.6). Update: npm install -g @icjia/lightcap@latest. …`. The MCP server also logs it to stderr at startup. Meant for setups that `@latest` can't reach: an MCP entry registered without it, a global npm install, an un-pulled clone.
+  - At most one registry call a day, cached in `~/.cache/lightcap/update-check.json` (owner-only; `$XDG_CACHE_HOME` honored) and run alongside the audit, so audits don't wait for it.
+  - Offline or registry errors are silent and retried after an hour instead of on every run. A cached version that isn't plain `x.y.z` is ignored.
+  - Off with `LIGHTCAP_NO_UPDATE_CHECK=1`, and when `CI` is set.
+- **The update command matches the install.** Both the notice and `status` / `get_status` detect a clone (`cd <clone> && git pull && npm install`), an npx run ("restart it, launched as `npx -y @icjia/lightcap@latest`") or an npm install (`npm install -g @icjia/lightcap@latest`).
+
 ## 0.3.5 — 2026-12-15
 
 ### Added
