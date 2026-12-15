@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.7 — unreleased
+
+### Changed
+
+- **MCP SDK: `@modelcontextprotocol/server` `2.0.0-alpha.2` → `2.5.0`**, the first stable release line, still pinned exact. `StdioServerTransport` now comes from the `@modelcontextprotocol/server/stdio` subpath (it left the package root in alpha.3). Tool names, schemas and output are unchanged; verified over a stdio handshake (`tools/list`, `get_status`, `run_audit`, `run_a11y`, input validation errors, URL blocking).
+- Removed the unused `@cfworker/json-schema` dependency. Tool input is validated by zod; the SDK bundles its own JSON Schema validator for the features that need one.
+
 ## 0.3.6 — 2026-12-15
 
 ### Added

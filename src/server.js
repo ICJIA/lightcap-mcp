@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
-import { McpServer, StdioServerTransport } from '@modelcontextprotocol/server';
+import { McpServer } from '@modelcontextprotocol/server';
+// Since 2.0.0-alpha.3 the stdio transport lives on its own subpath.
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 import { runLighthouse, sanitizeError } from './runner.js';
 import { compressFullReport, compressA11yReport } from './compress.js';

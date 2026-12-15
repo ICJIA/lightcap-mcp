@@ -708,12 +708,11 @@ src/
 
 | Package | Purpose |
 |---------|---------|
-| `@modelcontextprotocol/server` | MCP server SDK (stdio transport, tool registration) |
+| `@modelcontextprotocol/server` | MCP server SDK (stdio transport, tool registration). Pinned to an exact version (no `^`): published packages ship no lockfile, so a range would let `npx` pick up SDK releases that move exports |
 | `lighthouse` | Google Lighthouse library (Apache 2.0) |
 | `chrome-launcher` | Launches Chrome for Lighthouse (controls lifecycle explicitly) |
 | `commander` | CLI subcommand parsing |
 | `zod` | Schema validation for MCP tool parameters |
-| `@cfworker/json-schema` | Peer dependency of `@modelcontextprotocol/server` |
 
 **Not needed (unlike viewcap):**
 - No `puppeteer` — Lighthouse manages its own Chrome connection via DevTools Protocol
